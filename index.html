@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Générateur de mot de passe</title>
+  <style>
+    :root{--bg:#0f1222;--panel:#171a2b;--soft:#1f2340;--text:#e9ecf1;--muted:#aab3c1;--accent:#6ee7b7;--accent2:#60a5fa;--danger:#fb7185}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(1200px 800px at 20% 0%,#121633 0%,#0b0e1d 60%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial}
+    .wrap{max-width:900px;margin:40px auto;padding:24px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    .grid{display:grid;gap:16px}
+    @media(min-width:860px){.grid{grid-template-columns:1.2fr .8fr}}
+    h1{font-size:clamp(24px,3.2vw,34px);letter-spacing:.3px;margin:0 0 14px}
+    p.sub{color:var(--muted);margin:0 0 22px}
+    .out{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:16px;padding:12px;border:1px solid rgba(255,255,255,.06)}
+    .out input{flex:1;background:transparent;border:0;color:var(--text);font-size:20px;letter-spacing:.5px;outline:none}
+    .btn{cursor:pointer;border:1px solid transparent;border-radius:14px;background:linear-gradient(180deg,var(--accent),#34d399);color:#04210f;font-weight:700;padding:12px 16px}
+    .btn.secondary{background:linear-gradient(180deg,var(--accent2),#3b82f6);color:#081a33}
+    .btn.ghost{background:transparent;border-color:rgba(255,255,255,.12);color:var(--text)}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    fieldset{border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px 14px 8px}
+    legend{font-weight:700;color:var(--muted)}
+    label{display:flex;align-items:center;gap:10px;margin:6px 0}
+    input[type="checkbox"]{width:18px;height:18px}
+    .range{display:grid;gap:10px}
+    .range .nums{display:flex;align-items:center;gap:8px}
+    input[type="range"]{width:100%}
+    .meter{height:10px;border-radius:8px;background:#22283f;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+    .meter>i{display:block;height:100%;width:0%;transition:width .2s ease}
+    .hint{font-size:12px;color:var(--muted)}
+    .danger{color:var(--danger)}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+    .foot{opacity:.8;margin-top:8px;font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Générateur de mot de passe 🔐</h1>
+    <p class="sub">Choisis les types de caractères et la longueur, puis génère un mot de passe robuste. (Tout se fait en local dans ton navigateur.)</p>
+
+    <div class="grid card" style="padding:18px">
+      <section>
+        <div class="out">
+          <input id="output" class="mono" spellcheck="false" readonly placeholder="Clique sur Générer" />
+          <button class="btn ghost" id="copyBtn" title="Copier">Copier</button>
+        </div>
+
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="genBtn">Générer</button>
+          <button class="btn secondary" id="regenBtn">Régénérer</button>
+          <button class="btn ghost" id="clearBtn">Effacer</button>
+        </div>
+
+        <div style="margin-top:16px">
+          <div class="meter" aria-hidden="true"><i id="strengthBar"></i></div>
+          <div class="row" style="justify-content:space-between;margin-top:6px">
+            <div>Solidité&nbsp;: <b id="strengthLabel">—</b></div>
+            <div class="hint mono">Entropie&nbsp;: <span id="entropy">0</span> bits • Ensemble: <span id="poolSize">0</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <fieldset>
+          <legend>Caractères</legend>
+          <label><input type="checkbox" id="lower" checked /> Lettres minuscules (a–z)</label>
+          <label><input type="checkbox" id="upper" checked /> Lettres majuscules (A–Z)</label>
+          <label><input type="checkbox" id="digits" checked /> Chiffres (0–9)</label>
+          <label><input type="checkbox" id="symbols" /> Symboles (!@#$…)</label>
+          <label><input type="checkbox" id="noSimilar" /> Éviter les caractères similaires (o/O/0, l/1, etc.)</label>
+          <label><input type="checkbox" id="ensureEach" checked /> Garantir au moins un de chaque type sélectionné</label>
+        </fieldset>
+
+        <fieldset style="margin-top:12px">
+          <legend>Longueur</legend>
+          <div class="range">
+            <div class="nums">
+              <input type="range" id="lenRange" min="6" max="64" value="16" />
+              <input type="number" id="lenNum" min="6" max="64" value="16" style="width:80px;background:var(--soft);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:var(--text);padding:6px 8px" />
+            </div>
+            <div class="hint">Recommandé&nbsp;: 16+ pour comptes importants.</div>
+          </div>
+        </fieldset>
+
+        <fieldset style="margin-top:12px">
+          <legend>Options</legend>
+          <label><input type="checkbox" id="pronounceable" /> Tenter d'être prononçable (légèrement moins aléatoire)</label>
+        </fieldset>
+      </section>
+    </div>
+
+    <p class="foot">Astuce : enregistre des <i>passphrases</i> longues dans un gestionnaire de mots de passe. Ce générateur n'envoie rien sur Internet.</p>
+  </div>
+
+<script>
+  const els = {
+    out: document.getElementById('output'),
+    copy: document.getElementById('copyBtn'),
+    gen: document.getElementById('genBtn'),
+    regen: document.getElementById('regenBtn'),
+    clear: document.getElementById('clearBtn'),
+    lower: document.getElementById('lower'),
+    upper: document.getElementById('upper'),
+    digits: document.getElementById('digits'),
+    symbols: document.getElementById('symbols'),
+    noSimilar: document.getElementById('noSimilar'),
+    ensureEach: document.getElementById('ensureEach'),
+    pronounceable: document.getElementById('pronounceable'),
+    lenRange: document.getElementById('lenRange'),
+    lenNum: document.getElementById('lenNum'),
+    strengthBar: document.getElementById('strengthBar'),
+    strengthLabel: document.getElementById('strengthLabel'),
+    entropy: document.getElementById('entropy'),
+    poolSize: document.getElementById('poolSize'),
+  };
+
+  const CHARS = {
+    lower: 'abcdefghijklmnopqrstuvwxyz',
+    upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    digits: '0123456789',
+    symbols: "!@#$%^&*()-_=+[]{};:'\"\\|,.<>/?`~",
+  };
+  const SIMILAR = new Set('oO0ilI1B8S5Z2q9g6');
+
+  function syncLen(fromRange){
+    if(fromRange){ els.lenNum.value = els.lenRange.value; }
+    else { els.lenRange.value = els.lenNum.value; }
+  }
+  els.lenRange.addEventListener('input', () => { syncLen(true); updateStatsPreview(); });
+  els.lenNum.addEventListener('input', () => { syncLen(false); updateStatsPreview(); });
+
+  for (const id of ['lower','upper','digits','symbols','noSimilar','ensureEach','pronounceable']){
+    els[id].addEventListener('change', updateStatsPreview);
+  }
+
+  function getPool(){
+    let pool = '';
+    if(els.lower.checked) pool += CHARS.lower;
+    if(els.upper.checked) pool += CHARS.upper;
+    if(els.digits.checked) pool += CHARS.digits;
+    if(els.symbols.checked) pool += CHARS.symbols;
+    if(els.noSimilar.checked){
+      pool = [...new Set(pool)].filter(ch => !SIMILAR.has(ch)).join('');
+    }
+    return pool;
+  }
+
+  function cryptoRandInt(max){
+    // returns integer in [0,max)
+    if (window.crypto && window.crypto.getRandomValues){
+      const range = max;
+      if(range <= 0) return 0;
+      const maxUnbiased = Math.floor(256 / range) * range - 1;
+      let x = new Uint8Array(1);
+      do { window.crypto.getRandomValues(x); } while (x[0] > maxUnbiased);
+      return x[0] % range;
+    } else {
+      return Math.floor(Math.random() * max);
+    }
+  }
+
+  function shuffle(arr){
+    for(let i=arr.length-1;i>0;i--){
+      const j = cryptoRandInt(i+1);
+      [arr[i],arr[j]] = [arr[j],arr[i]];
+    }
+    return arr;
+  }
+
+  function genPassword(){
+    const len = Math.max(6, Math.min(64, parseInt(els.lenNum.value || '16', 10)));
+    let pool = getPool();
+    if(pool.length === 0){
+      alert('Sélectionne au moins un type de caractères.');
+      return '';
+    }
+
+    const pick = () => pool[cryptoRandInt(pool.length)];
+
+    let result = [];
+
+    if(els.ensureEach.checked){
+      const cats = [];
+      if(els.lower.checked) cats.push(CHARS.lower);
+      if(els.upper.checked) cats.push(CHARS.upper);
+      if(els.digits.checked) cats.push(CHARS.digits);
+      if(els.symbols.checked) cats.push(CHARS.symbols);
+
+      // remove similar if option set
+      const filteredCats = cats.map(set => els.noSimilar.checked ? [...set].filter(ch=>!SIMILAR.has(ch)).join('') : set);
+
+      // guarantee one of each selected category (if possible)
+      for(const set of filteredCats){
+        if(set.length>0) result.push(set[cryptoRandInt(set.length)]);
+      }
+    }
+
+    while(result.length < len){
+      if(els.pronounceable.checked && pool.length >= 10){
+        // simple consonant-vowel alternation for a chunk, then random filler
+        const vowels = [...'aeiou'].concat('AEIOU'.split('')).filter(ch => pool.includes(ch));
+        const consonants = [...CHARS.lower+CHARS.upper].filter(ch => !'aeiouAEIOU'.includes(ch) && pool.includes(ch));
+        if(vowels.length && consonants.length){
+          const seq = Math.random() < 0.5 ? [consonants, vowels] : [vowels, consonants];
+          for(const s of seq){ if(result.length < len) result.push(s[cryptoRandInt(s.length)]); }
+          continue;
+        }
+      }
+      result.push(pick());
+    }
+
+    // shuffle to avoid predictable positions
+    result = shuffle(result).slice(0,len);
+    return result.join('');
+  }
+
+  function calcEntropy(len, poolSize){
+    if(poolSize<=1 || len<=0) return 0;
+    // entropy = len * log2(poolSize)
+    return Math.round(len * (Math.log(poolSize) / Math.LN2));
+  }
+
+  function strengthFromEntropy(bits){
+    if(bits < 40) return {label:'Faible', pct:20};
+    if(bits < 60) return {label:'Moyenne', pct:40};
+    if(bits < 80) return {label:'Bonne', pct:65};
+    if(bits < 100) return {label:'Forte', pct:85};
+    return {label:'Excellente', pct:100};
+  }
+
+  function updateStatsPreview(){
+    const len = parseInt(els.lenNum.value,10) || 16;
+    const pool = getPool();
+    const ent = calcEntropy(len, pool.length);
+    const s = strengthFromEntropy(ent);
+    els.strengthBar.style.width = s.pct + '%';
+    els.strengthBar.style.background = `linear-gradient(90deg, var(--accent), var(--accent2))`;
+    els.strengthLabel.textContent = s.label;
+    els.entropy.textContent = ent;
+    els.poolSize.textContent = pool.length;
+  }
+
+  function generateAndShow(){
+    const pwd = genPassword();
+    if(pwd){ els.out.value = pwd; }
+    updateStatsPreview();
+  }
+
+  els.gen.addEventListener('click', generateAndShow);
+  els.regen.addEventListener('click', generateAndShow);
+  els.clear.addEventListener('click', ()=>{ els.out.value=''; updateStatsPreview(); });
+  els.copy.addEventListener('click', async ()=>{
+    if(!els.out.value) return;
+    try{
+      await navigator.clipboard.writeText(els.out.value);
+      els.copy.textContent = 'Copié!';
+      setTimeout(()=> els.copy.textContent='Copier', 1200);
+    }catch(e){
+      els.out.select(); document.execCommand('copy');
+    }
+  });
+
+  // init
+  updateStatsPreview();
+</script>
+</body>
+</html>
